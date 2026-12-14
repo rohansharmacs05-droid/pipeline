@@ -1,106 +1,69 @@
-
 pipeline {
     agent any
 
     tools {
         jdk 'JDK25'
-        maven 'Maven-3.10'
+        maven 'Maven3'
     }
 
     environment {
-        DOCKER_IMAGE = 'rohansharma05/jenkins'
-        DOCKER_TAG = 'latest'
+        IMAGE_NAME = 'rohansharma05/dockerhub-java-app'
+        IMAGE_TAG = "${BUILD_NUMBER}"
     }
 
     stages {
-
-        // Stage 1: Git Checkout
-        stage('Git Checkout') {
+        stage('Checkout') {
             steps {
                 checkout scm
             }
         }
 
-        // Stage 2: Maven Build
         stage('Build') {
             steps {
-                bat 'mvn clean package -DskipTests'
+                bat 'mvn -B clean package'
             }
         }
 
-        // Stage 3: Maven Test
-        stage('Test') {
-            steps {
-                bat 'mvn test'
-            }
-        }
-
-        // Stage 4: Docker Verification
-        stage('Docker Verification') {
-            steps {
-                bat 'docker --version'
-                bat 'docker info'
-            }
-        }
-
-        // Stage 5: Docker Image Build
         stage('Docker Build') {
             steps {
-                bat 'docker build -t %DOCKER_IMAGE%:%DOCKER_TAG% .'
+                bat 'docker build -t %IMAGE_NAME%:%IMAGE_TAG% .'
             }
         }
 
-        // Stage 6: Docker Hub Login
-        stage('Docker Login') {
-            steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'dockerhub-creds',
-                        usernameVariable: 'DOCKER_USER',
-                        passwordVariable: 'DOCKER_PASS'
-                    )
-                ]) {
-                    powershell '''
-                        $ErrorActionPreference = "Stop"
 
-                        $env:DOCKER_PASS |
-                            docker login `
-                            --username $env:DOCKER_USER `
-                            --password-stdin
+stage('Docker Hub Login and Push') {
+    steps {
+        withCredentials([usernamePassword(
+            credentialsId: 'dockerhub-credentials',
+            usernameVariable: 'DOCKER_USER',
+            passwordVariable: 'DOCKER_TOKEN'
+        )]) {
+            bat '''
+                @echo off
+                powershell -NoProfile -NonInteractive -Command "$env:DOCKER_TOKEN | docker login --username $env:DOCKER_USER --password-stdin"
+                if errorlevel 1 exit /b 1
 
-                        if ($LASTEXITCODE -ne 0) {
-                            exit $LASTEXITCODE
-                        }
-                    '''
-                }
-            }
+                docker push %IMAGE_NAME%:%IMAGE_TAG%
+                if errorlevel 1 exit /b 1
+
+                docker logout
+            '''
         }
-
-        // Stage 7: Push Image to Docker Hub
-        stage('Docker Push') {
-            steps {
-                bat 'docker push %DOCKER_IMAGE%:%DOCKER_TAG%'
-            }
-        }
+    }
+}
     }
 
     post {
-
-        // Always execute cleanup
-        always {
-            bat 'docker logout'
-            echo 'Pipeline execution completed!'
-        }
-
-        // Successful execution
         success {
-            echo 'SUCCESS: Docker image pushed to Docker Hub!'
-            echo 'Image: rohansharma05/jenkins:latest'
+            echo 'Application built and Docker image pushed successfully.'
         }
 
-        // Failed execution
         failure {
-            echo 'FAILURE: Check Jenkins Console Output.'
+            echo 'Pipeline failed. Check the Console Output.'
+        }
+
+        always {
+            echo 'Pipeline execution finished.'
         }
     }
 }
