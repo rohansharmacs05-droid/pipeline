@@ -22,19 +22,19 @@ pipeline {
 
         stage('Build') {
             steps {
-                sh 'mvn clean package'
+                bat 'mvn clean package -DskipTests'
             }
         }
 
         stage('Test') {
             steps {
-                sh 'mvn test'
+                bat 'mvn test'
             }
         }
 
         stage('Docker Build') {
             steps {
-                sh 'docker build -t $DOCKER_IMAGE:$DOCKER_TAG .'
+                bat 'docker build -t %DOCKER_IMAGE%:%DOCKER_TAG% .'
             }
         }
 
@@ -47,9 +47,8 @@ pipeline {
                         passwordVariable: 'DOCKER_PASS'
                     )
                 ]) {
-                    sh '''
-                        echo "$DOCKER_PASS" | docker login \
-                        -u "$DOCKER_USER" --password-stdin
+                    bat '''
+                        docker login -u "%DOCKER_USER%" -p "%DOCKER_PASS%"
                     '''
                 }
             }
@@ -57,14 +56,14 @@ pipeline {
 
         stage('Docker Push') {
             steps {
-                sh 'docker push $DOCKER_IMAGE:$DOCKER_TAG'
+                bat 'docker push %DOCKER_IMAGE%:%DOCKER_TAG%'
             }
         }
     }
 
     post {
         always {
-            sh 'docker logout || true'
+            bat 'docker logout'
             echo 'Pipeline completed!'
         }
     }
