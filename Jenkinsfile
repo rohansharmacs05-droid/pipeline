@@ -32,6 +32,13 @@ pipeline {
             }
         }
 
+        stage('Docker Verification') {
+            steps {
+                bat 'docker --version'
+                bat 'docker info'
+            }
+        }
+
         stage('Docker Build') {
             steps {
                 bat 'docker build -t %DOCKER_IMAGE%:%DOCKER_TAG% .'
@@ -48,7 +55,8 @@ pipeline {
                     )
                 ]) {
                     bat '''
-                        docker login -u "%DOCKER_USER%" -p "%DOCKER_PASS%"
+                        @echo off
+                        echo %DOCKER_PASS% | docker login -u %DOCKER_USER% --password-stdin
                     '''
                 }
             }
